@@ -1,0 +1,16 @@
+{"t": 12.691, "kind": "found", "name": "LDM-S120G eeff", "address": "00000000-0000-0000-0000-000000000000", "rssi": -73, "svc": [], "mfr": {}}
+{"t": 14.802, "kind": "conn", "mtu": 185}
+{"t": 14.861, "kind": "sub", "char": "ae02"}
+{"t": 14.922, "kind": "sub", "char": "ae05"}
+{"t": 14.922, "kind": "tx", "label": "send", "hex": "f1 02 02 01 05"}
+{"t": 15.072, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 64 03 01 01 00 71", "note": "[ck8 ok, ck16 ok] ascii='.....d....q'"}
+{"t": 16.923, "kind": "tx", "label": "send", "hex": "f1 01 02 02 05"}
+{"t": 17.022, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 02 02 05", "note": "[ck8 ok] ascii='.....'"}
+{"t": 17.052, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 64 02 01 01 00 70", "note": "[ck8 ok, ck16 ok] ascii='.....d....p'"}
+{"t": 18.925, "kind": "tx", "label": "send", "hex": "f1 01 02 03 06"}
+{"t": 19.032, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 02 03 06", "note": "[ck8 ok] ascii='.....'"}
+{"t": 19.033, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 64 03 01 01 00 71", "note": "[ck8 ok, ck16 ok] ascii='.....d....q'"}
+{"t": 20.926, "kind": "tx", "label": "send", "hex": "f1 02 02 01 05"}
+{"t": 21.072, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 64 03 01 01 00 71", "note": "[ck8 ok, ck16 ok] ascii='.....d....q'"}
+{"t": 22.929, "kind": "disc"}
+{"t": 22.93, "kind": "done"}
