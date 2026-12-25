@@ -131,7 +131,21 @@ info. Sending the same bytes sets it; the icon on the screen followed.
 
 The first payload byte of base info is battery %: `3C` (60) with 2 bars on the
 screen, `64` (100) with 3 bars after a battery swap. Only those two values have been
-seen, so it may move in coarse steps.
+seen, so it may move in coarse steps. A fresh set read 100 on
+connecting and 60 three seconds later, so treat it as a rough level.
+
+## Errors
+
+`F1 05 01 EE CK8` on `ae02`, where `EE` in hex is the number on the screen: `15` is
+Err 15 and `16` is Err 16 (both captured). From the manual:
+
+| Code | Meaning |
+|---|---|
+| 10 | battery too low |
+| 15 | target out of range |
+| 16 | signal too weak, or timed out |
+| 18 | signal too strong |
+| 26 | result can't be calculated or shown, e.g. a triangle's leg is longer than its slanted side |
 
 ## Results in every mode but continuous
 
@@ -159,8 +173,16 @@ by trigonometry only.
 when it stops. No final result or min/max is sent. Stream max, min and last matched
 the screen (2.253, 1.395, 2.021 m).
 
+## Stored measurements
+
+`F1 03 01 NN CK8` asks for the last `NN` measurements (`14` = 20, tried; the manual
+says the meter keeps 30). They arrive one per packet, oldest first, over about half a
+second, in the same layout as a live result but starting `F1 03 01` instead of
+`F1 04 01`. Multi-step results are stored whole. There is no timestamp, number or
+end marker. Continuous and failed measurements weren't in the list.
+
 ## Still unknown
 
-- Modes 0A, 0B and 10, and how errors are reported.
+- Modes 0A, 0B and 10.
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
