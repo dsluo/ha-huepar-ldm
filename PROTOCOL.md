@@ -113,8 +113,9 @@ The last payload byte of the base-info reply is the mode, not a constant:
 
 **Set mode:** `F1 01 01 MM CK8`. The meter echoes it and sends base info.
 Tried with 01, 03 and 10 (`captures/`, 2026-12-25). **Setting 02 turns
-the laser on** and starts measuring; setting 01 stops it and turns the laser off within
-about a second. The site's stop command, `F1 04 03 00 07`, does nothing.
+the laser on** and starts measuring; setting 01 stops the readings within about
+a second, **but the laser stays on** for aiming until the 30 s timer. Send `F1 04 00 01
+05` after it to turn the laser off. The site's stop command, `F1 04 03 00 07`, does nothing.
 
 | MM | Mode |
 |---|---|
@@ -128,6 +129,14 @@ about a second. The site's stop command, `F1 04 03 00 07`, does nothing.
 | 0A | two triangles, full height: shots up, level, down (or any outer, level, outer) |
 | 0B | two triangles, part of the height: shots top, middle, level |
 | 10 | distance between two points: two shots from one spot plus the angle turned |
+
+## Return
+
+`F1 04 00 01 05` acts like a short press of OFF, and the meter confirms by sending the
+same bytes back. In single mode it turns the laser off. Checked by pressing measure
+afterwards, which only gives a reading if the laser is already on: after setting mode
+01 alone it did, and after this command it didn't. On the stored-measurements screen
+OFF deletes an entry, so don't send this there.
 
 ## Reference point
 

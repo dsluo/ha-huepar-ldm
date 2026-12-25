@@ -1,0 +1,38 @@
+{"t": 9.721, "kind": "found", "name": "LDM-S120G eeff", "address": "00000000-0000-0000-0000-000000000000", "rssi": -68, "svc": [], "mfr": {}}
+{"t": 13.072, "kind": "conn", "mtu": 185}
+{"t": 13.132, "kind": "sub", "char": "ae02"}
+{"t": 13.191, "kind": "sub", "char": "ae05"}
+{"t": 13.191, "kind": "tx", "label": "send", "hex": "f1 01 01 02 04"}
+{"t": 13.282, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 01 02 04", "note": "[ck8 ok] ascii='.....'"}
+{"t": 13.372, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 02 00 4a", "note": "[ck8 ok, ck16 ok] ascii='.....<....J'"}
+{"t": 13.912, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 8c 3c 01 24", "note": "[ck16 ok] ascii='......P..<.$'"}
+{"t": 14.512, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 8c 3c 01 24", "note": "[ck16 ok] ascii='......P..<.$'"}
+{"t": 15.112, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 8d 04 00 ed", "note": "[ck8 ok, ck16 ok] ascii='......P.....'"}
+{"t": 15.712, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 92 e0 01 ce", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 16.192, "kind": "tx", "label": "send", "hex": "f1 01 01 01 03"}
+{"t": 16.282, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 aa b4 01 ba", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 16.882, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 01 1d 8c 01 06", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 16.941, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 01 01 03", "note": "[ck8 ok] ascii='.....'"}
+{"t": 16.972, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 01 00 49", "note": "[ck8 ok, ck16 ok] ascii='.....<....I'"}
+{"t": 19.193, "kind": "tx", "label": "send", "hex": "f1 04 01 01 06"}
+{"t": 19.911, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 01 01 31 50 00 94 0c 01 2f", "note": "[ck16 ok, DIST 0.379 m = 1.243 ft (setting byte 01)] ascii='.......1P..../'"}
+{"t": 22.195, "kind": "tx", "label": "send", "hex": "f1 01 01 02 04"}
+{"t": 22.342, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 01 02 04", "note": "[ck8 ok] ascii='.....'"}
+{"t": 22.372, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 02 00 4a", "note": "[ck8 ok, ck16 ok] ascii='.....<....J'"}
+{"t": 22.942, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 03 11 28 00 98", "note": "[ck8 ok, ck16 ok] ascii='......P..(..'"}
+{"t": 24.352, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 94 70 01 60", "note": "[ck16 ok] ascii='......P..p.`'"}
+{"t": 25.192, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 96 c8 01 ba", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 25.195, "kind": "tx", "label": "send", "hex": "f1 01 01 01 03"}
+{"t": 26.752, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 9e fc 01 f6", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 27.352, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 01 32 40 00 cf", "note": "[ck8 ok, ck16 ok] ascii='......P.2@..'"}
+{"t": 27.382, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 01 01 03", "note": "[ck8 ok] ascii='.....'"}
+{"t": 27.472, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 01 00 49", "note": "[ck8 ok, ck16 ok] ascii='.....<....I'"}
+{"t": 28.197, "kind": "tx", "label": "send", "hex": "f1 04 00 01 05"}
+{"t": 28.342, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 04 00 01 05", "note": "[ck8 ok] ascii='.....'"}
+{"t": 31.199, "kind": "tx", "label": "measure 1 press 1", "hex": "f1 04 01 01 06"}
+{"t": 33.199, "kind": "note", "msg": "no reading after 2 s (laser was off?)"}
+{"t": 33.2, "kind": "tx", "label": "measure 1 press 2", "hex": "f1 04 01 01 06"}
+{"t": 35.201, "kind": "note", "msg": "no reading after 2 s (laser was off?)"}
+{"t": 35.392, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 05 01 16 1c", "note": "[ck8 ok] ascii='.....'"}
+{"t": 38.204, "kind": "disc"}
+{"t": 38.204, "kind": "done"}

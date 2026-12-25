@@ -90,6 +90,7 @@ class HueparMeter:
         self._error_code: int | None = None
         self._status_event = asyncio.Event()
         self._stored_event = asyncio.Event()
+        self._returned_event = asyncio.Event()
         self._stored: protocol.Result | None = None
         self._total_task: asyncio.Task[None] | None = None
         self._tilt_users = 0
@@ -164,8 +165,11 @@ class HueparMeter:
             self._notify_listeners(Topic.CONNECTION)
             await self._write(protocol.GET_VERSION)
             await self._request_status()
-            if self._continuous_started and self.mode == protocol.MODE_CONTINUOUS:
-                # The connection dropped before we could stop the laser.
+            if self._continuous_started and self.mode in (
+                protocol.MODE_SINGLE,
+                protocol.MODE_CONTINUOUS,
+            ):
+                # The connection dropped before the laser was confirmed off.
                 await self.async_stop_continuous()
             self._continuous_started = False
             # The meter keeps sending tilt after a connection drops, so also
@@ -236,11 +240,13 @@ class HueparMeter:
             case protocol.Stored(result):
                 self._stored = result
                 self._stored_event.set()
-            case protocol.Status(mode=mode):
+            case protocol.Status():
                 changed = message != self.status
                 self.status = message
                 self._status_event.set()
-                if mode != protocol.MODE_CONTINUOUS:
+                if message.mode not in (protocol.MODE_SINGLE, protocol.MODE_CONTINUOUS):
+                    # Someone is using another mode, so leave the meter alone.
+                    self._continuous_started = False
                     self._cancel_continuous_limit()
                 if changed:
                     self._notify_listeners(Topic.STATUS)
@@ -254,6 +260,8 @@ class HueparMeter:
                 self.error = self._error_code = code
                 self._reading_event.set()
                 self._notify_listeners(Topic.ERROR)
+            case protocol.Returned():
+                self._returned_event.set()
             case protocol.Firmware(version):
                 self.firmware = version
                 self._notify_listeners(Topic.FIRMWARE)
@@ -357,22 +365,36 @@ class HueparMeter:
         self._cancel_limit = async_call_later(self.hass, CONTINUOUS_LIMIT, _limit)
 
     async def async_stop_continuous(self) -> None:
-        """Stop measuring, which also turns the laser off.
+        """Stop measuring and turn the laser off.
 
-        Don't assume it worked: wait for the meter to report the new mode.
+        Going back to single mode stops the readings but leaves the laser on for
+        aiming, so follow it with RETURN. Commands can get lost, so wait for the
+        meter to confirm each one.
         """
+        await self._confirmed(
+            protocol.set_mode(protocol.MODE_SINGLE),
+            self._status_event,
+            lambda: self.mode == protocol.MODE_SINGLE,
+        )
+        await self._confirmed(protocol.RETURN, self._returned_event, lambda: True)
+        self._continuous_started = False
+        self._cancel_continuous_limit()
+
+    async def _confirmed(
+        self, packet: bytes, event: asyncio.Event, done: Callable[[], bool]
+    ) -> None:
+        """Send a command, repeating it until the meter confirms."""
         for _ in range(STOP_ATTEMPTS):
-            self._status_event.clear()
-            await self._write(protocol.set_mode(protocol.MODE_SINGLE))
+            event.clear()
+            await self._write(packet)
             try:
                 async with asyncio.timeout(STOP_TIMEOUT):
-                    while self.mode in (None, protocol.MODE_CONTINUOUS):
-                        await self._status_event.wait()
-                        self._status_event.clear()
+                    await event.wait()
+                    while not done():
+                        event.clear()
+                        await event.wait()
             except TimeoutError:
                 continue
-            self._continuous_started = False
-            self._cancel_continuous_limit()
             return
         raise HomeAssistantError(
             f"{self.name} did not confirm that it stopped. The laser may still be "
@@ -432,7 +454,7 @@ class HueparMeter:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         if (client := self._client) is not None:
-            if self._continuous_started and self.mode == protocol.MODE_CONTINUOUS:
+            if self._continuous_started:
                 try:
                     await self.async_stop_continuous()
                 except HomeAssistantError as err:

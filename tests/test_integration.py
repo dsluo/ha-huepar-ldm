@@ -91,8 +91,13 @@ class FakeMeter:
                 self.send_base()
         elif cmd[:2] == b"\xf1\x01":
             setattr(self, {1: "mode", 2: "reference", 3: "unit"}[cmd[2]], cmd[3])
+            if cmd[2] == 1 and cmd[3] == protocol.MODE_CONTINUOUS:
+                self.laser = True  # going back to single leaves it on
             self.send(cmd)
             self.send_base()
+        elif cmd == protocol.RETURN:
+            self.laser = False
+            self.send(cmd)
         elif cmd == protocol.GET_LAST_STORED and self.stored:
             self.send(self.stored.pop(0) if len(self.stored) > 1 else self.stored[0])
         elif cmd == protocol.PRESS_MEASURE:
@@ -397,8 +402,10 @@ async def test_continuous(hass, setup):
     assert float(state(hass, "distance").state) == 2.021
     with pytest.raises(HomeAssistantError, match="continuously"):
         await press(hass)
+    assert setup.meter.laser
     await switch(hass, "turn_off")
     assert setup.meter.mode == protocol.MODE_SINGLE
+    assert not setup.meter.laser
     assert state(hass, "continuous_measuring", "switch").state == "off"
 
 
@@ -411,6 +418,18 @@ async def test_continuous_stops_after_a_minute(hass, setup):
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=62))
     await hass.async_block_till_done()
     assert setup.meter.mode == protocol.MODE_SINGLE
+    assert not setup.meter.laser
+
+
+async def test_limit_does_not_interrupt_another_mode(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    setup.meter.mode = protocol.MODE_AREA
+    setup.meter.send_base()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=62))
+    await hass.async_block_till_done()
+    assert setup.meter.mode == protocol.MODE_AREA
+    assert protocol.RETURN not in setup.meter.written
 
 
 async def test_meter_started_continuous_is_left_alone(hass, setup):
@@ -433,6 +452,7 @@ async def test_laser_is_stopped_after_a_dropped_connection(hass, setup):
     assert setup.meter.mode == protocol.MODE_CONTINUOUS
     await setup.advertise()
     assert setup.meter.mode == protocol.MODE_SINGLE
+    assert not setup.meter.laser
 
 
 async def test_laser_is_stopped_on_unload(hass, setup):
@@ -440,36 +460,64 @@ async def test_laser_is_stopped_on_unload(hass, setup):
     await switch(hass, "turn_on")
     assert await hass.config_entries.async_unload(setup.entry.entry_id)
     assert setup.meter.mode == protocol.MODE_SINGLE
+    assert not setup.meter.laser
     assert not setup.meter.is_connected
 
 
 STOP_LASER = protocol.set_mode(protocol.MODE_SINGLE)
 
 
-async def test_lost_laser_stop_is_repeated(hass, setup):
+@pytest.mark.parametrize("lost", [STOP_LASER, protocol.RETURN])
+async def test_lost_laser_stop_is_repeated(hass, setup, lost):
     await setup.advertise()
     await switch(hass, "turn_on")
-    setup.meter.lose = {STOP_LASER: 2}
+    setup.meter.lose = {lost: 2}
     await switch(hass, "turn_off")
     assert setup.meter.mode == protocol.MODE_SINGLE
+    assert not setup.meter.laser
 
 
-async def test_unconfirmed_laser_stop_is_reported(hass, setup):
+@pytest.mark.parametrize("lost", [STOP_LASER, protocol.RETURN])
+async def test_unconfirmed_laser_stop_is_reported(hass, setup, lost):
     await setup.advertise()
     await switch(hass, "turn_on")
-    setup.meter.lose = {STOP_LASER: 3}
+    setup.meter.lose = {lost: 3}
     with pytest.raises(HomeAssistantError, match="laser may still be on"):
         await switch(hass, "turn_off")
-    assert state(hass, "continuous_measuring", "switch").state == "on"
+    # trying again works, and so does the one minute limit
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=62))
+    await hass.async_block_till_done()
+    assert not setup.meter.laser
 
 
-async def test_unload_repeats_a_lost_laser_stop_before_disconnecting(hass, setup):
+async def test_drop_before_the_laser_is_off(hass, setup):
+    """The mode changed back, but the connection dropped before RETURN."""
     await setup.advertise()
     await switch(hass, "turn_on")
-    setup.meter.lose = {STOP_LASER: 1}
+    setup.meter.mode = protocol.MODE_SINGLE
+    setup.meter.drop()
+    assert setup.meter.laser
+    await setup.advertise()
+    assert not setup.meter.laser
+
+
+@pytest.mark.parametrize("lost", [STOP_LASER, protocol.RETURN])
+async def test_unload_repeats_a_lost_laser_stop(hass, setup, lost):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    setup.meter.lose = {lost: 1}
     assert await hass.config_entries.async_unload(setup.entry.entry_id)
     assert setup.meter.mode == protocol.MODE_SINGLE
+    assert not setup.meter.laser
     assert setup.meter.closed_at - setup.meter.times[-1] >= 0.045
+
+
+async def test_return_is_only_sent_to_stop_the_laser(hass, setup):
+    """On the stored-measurements screen it would delete one."""
+    await setup.advertise()
+    await press(hass)
+    assert await hass.config_entries.async_unload(setup.entry.entry_id)
+    assert protocol.RETURN not in setup.meter.written
 
 
 async def test_leftover_tilt_reports_are_stopped(hass, setup):

@@ -40,6 +40,7 @@ from custom_components.huepar_ldm import protocol as p
         ("f1 02 02 00 04 64 02 01 01 00 70", p.Status(100, 2, 1, 1)),
         ("f1 02 01 00 04 10 f1 10 38 01 50", p.Tilt(24.1, 5.6)),
         ("f1 02 01 00 04 00 03 10 00 00 1a", p.Tilt(-0.3, 0.0)),
+        ("f1 04 00 01 05", p.Returned()),
         ("f1 05 01 15 1b", p.MeterError(15)),
         ("f1 05 01 16 1c", p.MeterError(16)),
         (b'{"bv":"V1.2.2","fv":"1.0.11","i":"s120"}\0'.hex(), p.Firmware("1.0.11")),

@@ -1,0 +1,24 @@
+{"t": 6.122, "kind": "found", "name": "LDM-S120G eeff", "address": "00000000-0000-0000-0000-000000000000", "rssi": -73, "svc": [], "mfr": {}}
+{"t": 8.251, "kind": "conn", "mtu": 185}
+{"t": 8.311, "kind": "sub", "char": "ae02"}
+{"t": 8.371, "kind": "sub", "char": "ae05"}
+{"t": 8.371, "kind": "tx", "label": "send", "hex": "f1 01 01 02 04"}
+{"t": 8.491, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 01 02 04", "note": "[ck8 ok] ascii='.....'"}
+{"t": 8.551, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 02 00 4a", "note": "[ck8 ok, ck16 ok] ascii='.....<....J'"}
+{"t": 9.091, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 01 17 b0 01 24", "note": "[ck16 ok] ascii='......P....$'"}
+{"t": 9.691, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 01 17 b0 01 24", "note": "[ck16 ok] ascii='......P....$'"}
+{"t": 10.291, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 8a ac 01 92", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 10.891, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 8a ac 01 92", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 11.491, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 8e 94 01 7e", "note": "[ck16 ok] ascii='......P....~'"}
+{"t": 12.091, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 8f 5c 01 47", "note": "[ck16 ok] ascii='......P..\\\\.G'"}
+{"t": 12.661, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 92 e0 01 ce", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 13.261, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 92 e0 01 ce", "note": "[ck16 ok] ascii='......P.....'"}
+{"t": 13.372, "kind": "tx", "label": "send", "hex": "f1 01 01 01 03"}
+{"t": 13.921, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 99 84 01 79", "note": "[ck16 ok] ascii='......P....y'"}
+{"t": 14.461, "kind": "rx", "char": "ae02", "len": 12, "hex": "f1 04 02 00 05 01 50 00 99 84 01 79", "note": "[ck16 ok] ascii='......P....y'"}
+{"t": 14.521, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 01 01 03", "note": "[ck8 ok] ascii='.....'"}
+{"t": 14.551, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 01 00 49", "note": "[ck8 ok, ck16 ok] ascii='.....<....I'"}
+{"t": 18.374, "kind": "tx", "label": "send", "hex": "f1 04 00 01 05"}
+{"t": 18.481, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 04 00 01 05", "note": "[ck8 ok] ascii='.....'"}
+{"t": 29.377, "kind": "disc"}
+{"t": 29.377, "kind": "done"}

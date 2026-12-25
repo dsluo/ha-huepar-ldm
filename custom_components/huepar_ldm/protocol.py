@@ -92,7 +92,14 @@ class Firmware:
     version: str
 
 
-type Message = Result | Stored | Continuous | Status | Tilt | MeterError | Firmware
+@dataclass(frozen=True)
+class Returned:
+    """The meter accepted RETURN."""
+
+
+type Message = (
+    Result | Stored | Continuous | Status | Tilt | MeterError | Firmware | Returned
+)
 
 
 def command(*body: int) -> bytes:
@@ -104,6 +111,9 @@ GET_VERSION = command(0x03, 0x03)
 GET_STATUS = command(0x02, 0x02, 0x01)
 GET_LAST_STORED = command(0x03, 0x01, 0x01)
 PRESS_MEASURE = command(0x04, 0x01, 0x01)
+# Acts like a short press of OFF. In single mode that turns the laser off, but on the
+# stored-measurements screen it deletes one, so only send it in a known mode.
+RETURN = command(0x04, 0x00, 0x01)
 START_TILT = command(0x02, 0x03, 0x01)
 STOP_TILT = command(0x02, 0x03, 0x00)
 
@@ -161,6 +171,10 @@ def parse(data: bytes) -> Message | None:
             return Firmware(str(json.loads(data.rstrip(b"\0"))["fv"]))
         except (ValueError, KeyError):
             return None
+
+    # The meter confirms this command by repeating it.
+    if data == RETURN:
+        return Returned()
 
     # Errors use command framing. The code is the screen's decimal digits in hex.
     if len(data) == 5 and data[:3] == b"\xf1\x05\x01":
