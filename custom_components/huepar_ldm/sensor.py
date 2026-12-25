@@ -26,7 +26,15 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import HueparConfigEntry
 from .device import HueparMeter, Topic
 from .entity import HueparEntity
-from .protocol import ERRORS, MODE_CONTINUOUS, MODES, Result
+from .protocol import (
+    ERRORS,
+    MODE_AREA,
+    MODE_CONTINUOUS,
+    MODE_SINGLE,
+    MODE_VOLUME,
+    MODES,
+    Result,
+)
 
 MODE_NAMES = {**MODES, MODE_CONTINUOUS: "continuous"}
 
@@ -81,7 +89,7 @@ SENSORS = (
         native_unit_of_measurement=UnitOfLength.METERS,
         suggested_display_precision=3,
         force_update=True,
-        value_fn=lambda meter: meter.total,
+        value_fn=lambda meter: meter.totals.get(MODE_SINGLE),
     ),
     HueparSensorDescription(
         key="area",
@@ -104,6 +112,25 @@ SENSORS = (
         force_update=True,
         value_fn=lambda meter: _value(meter.volume),
         attributes_fn=lambda meter: _details(meter.volume),
+    ),
+    HueparSensorDescription(
+        key="total_area",
+        topic=Topic.TOTAL_AREA,
+        device_class=SensorDeviceClass.AREA,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfArea.SQUARE_METERS,
+        suggested_display_precision=3,
+        force_update=True,
+        value_fn=lambda meter: meter.totals.get(MODE_AREA),
+    ),
+    HueparSensorDescription(
+        key="total_volume",
+        topic=Topic.TOTAL_VOLUME,
+        device_class=SensorDeviceClass.VOLUME,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        suggested_display_precision=3,
+        force_update=True,
+        value_fn=lambda meter: meter.totals.get(MODE_VOLUME),
     ),
     HueparSensorDescription(
         key="battery",

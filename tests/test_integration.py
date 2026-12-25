@@ -265,7 +265,6 @@ async def test_area_volume_and_two_point(hass, setup):
     assert float(distance.state) == -2.17321
     assert distance.attributes["mode"] == "two_point"
     assert distance.attributes["angle"] == -57.3
-    assert protocol.GET_LAST_STORED not in setup.meter.written
 
 
 async def send_and_settle(hass, setup, reading, *stored):
@@ -278,36 +277,71 @@ async def test_total_follows_the_meter(hass, setup):
     """The session captured from the real meter, with + then -."""
     await setup.advertise()
     await send_and_settle(hass, setup, 2.406, 2.406)
-    assert float(state(hass, "total").state) == 2.406
+    assert float(state(hass, "total_distance").state) == 2.406
     await send_and_settle(hass, setup, 1.370, 3.776)
-    assert float(state(hass, "total").state) == 3.776
+    assert float(state(hass, "total_distance").state) == 3.776
     assert float(state(hass, "distance").state) == 1.370
     # the meter hasn't stored the new total yet when first asked
     await send_and_settle(hass, setup, 1.203, 3.776, 2.573)
-    assert float(state(hass, "total").state) == 2.573
+    assert float(state(hass, "total_distance").state) == 2.573
     # a new measurement starts over
     await send_and_settle(hass, setup, 1.0, 1.0)
-    assert float(state(hass, "total").state) == 1.0
+    assert float(state(hass, "total_distance").state) == 1.0
+
+
+def area(first, second, value, stored=False):
+    """Build an area result, live or from memory."""
+    parts = b"".join(
+        bytes([tag, 0x50]) + round(number * 100_000).to_bytes(3, "big")
+        for tag, number in ((0x21, first), (0x21, second), (0x31, value))
+    )
+    return pkt(3 if stored else 4, 1, 0, 17, 1, 3, *parts)
+
+
+async def test_total_area_follows_the_meter(hass, setup):
+    """The session captured from the real meter, adding two areas."""
+    await setup.advertise()
+    first = area(0.956, 2.005, 1.91678, stored=True)
+    setup.meter.stored = [first]
+    setup.meter.send(area(0.956, 2.005, 1.91678))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert float(state(hass, "total_area").state) == 1.91678
+    # not stored yet when first asked
+    setup.meter.stored = [first, area(1.047, 1.669, 3.66422, stored=True)]
+    setup.meter.send(area(1.047, 1.669, 1.74744))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert float(state(hass, "area").state) == 1.74744
+    assert float(state(hass, "total_area").state) == 3.66422
+    assert state(hass, "total_distance").state == "unknown"
+    assert state(hass, "total_volume").state == "unknown"
+
+
+async def test_total_area_ignores_another_measurement(hass, setup):
+    await setup.advertise()
+    setup.meter.stored = [area(1.0, 1.0, 1.0, stored=True)]
+    setup.meter.send(area(2.0, 2.0, 4.0))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert state(hass, "total_area").state == "unknown"
 
 
 async def test_total_on_first_reading(hass, setup):
     await setup.advertise()
     # an older stored value is replaced in time
     await send_and_settle(hass, setup, 1.0, 9.0, 1.0)
-    assert float(state(hass, "total").state) == 1.0
+    assert float(state(hass, "total_distance").state) == 1.0
 
 
 async def test_total_joins_a_running_sum(hass, setup):
     await setup.advertise()
     await send_and_settle(hass, setup, 1.0, 5.0)
-    assert float(state(hass, "total").state) == 5.0
+    assert float(state(hass, "total_distance").state) == 5.0
 
 
 async def test_total_is_unknown_when_it_does_not_add_up(hass, setup):
     await setup.advertise()
     await send_and_settle(hass, setup, 1.0, 1.0)
     await send_and_settle(hass, setup, 2.0, 7.0)
-    assert state(hass, "total").state == "unknown"
+    assert state(hass, "total_distance").state == "unknown"
     assert float(state(hass, "distance").state) == 2.0
 
 

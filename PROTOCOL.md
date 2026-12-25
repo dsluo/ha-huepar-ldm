@@ -148,7 +148,7 @@ Err 15 and `16` is Err 16 (both captured). From the manual:
 | 10 | battery too low |
 | 15 | target out of range |
 | 16 | signal too weak, or timed out |
-| 18 | signal too strong |
+| 18 | background too bright, or signal too strong |
 | 26 | result can't be calculated or shown, e.g. a triangle's leg is longer than its slanted side |
 
 ## Results in every mode but continuous
@@ -200,6 +200,11 @@ reading, with nothing to say it was added or subtracted. The stored measurement,
 though, holds the running total instead of the raw reading: shots of 2.406, 1.370 (+)
 and 1.203 (-) were stored as 2.406, 3.776 and 2.573 m, matching the screen. So asking
 for the newest stored measurement after a reading gives the total.
+
+Areas work the same way: 0.956 x 2.005 and then + 1.047 x 1.669 sent 1.91678 and
+1.74744 m2, and stored 1.91678 and 3.66422 m2. The stored entry keeps the lengths of
+the last area, so it can be matched to the reading. Volumes should do the same (the
+manual says they can be added), but that hasn't been captured.
 
 ## Still unknown
 

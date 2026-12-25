@@ -37,7 +37,7 @@ ERROR_TEXT = {
     10: "battery too low",
     15: "target out of range",
     16: "signal too weak; try a lighter surface or move closer",
-    18: "signal too strong; try a less reflective surface",
+    18: "too much light; shade the target or try a less reflective surface",
     26: "the result can't be calculated from these measurements",
 }
 
@@ -48,6 +48,8 @@ class Topic(Enum):
     CONNECTION = auto()
     DISTANCE = auto()
     TOTAL = auto()
+    TOTAL_AREA = auto()
+    TOTAL_VOLUME = auto()
     AREA = auto()
     VOLUME = auto()
     STATUS = auto()
@@ -55,6 +57,12 @@ class Topic(Enum):
     ERROR = auto()
     FIRMWARE = auto()
 
+
+TOTAL_TOPICS = {
+    protocol.MODE_SINGLE: Topic.TOTAL,
+    protocol.MODE_AREA: Topic.TOTAL_AREA,
+    protocol.MODE_VOLUME: Topic.TOTAL_VOLUME,
+}
 
 type Listener = Callable[[Topic], None]
 
@@ -89,7 +97,7 @@ class HueparMeter:
     def _clear(self) -> None:
         """Forget readings, so reconnecting doesn't look like a new measurement."""
         self.distance: protocol.Result | None = None
-        self.total: float | None = None
+        self.totals: dict[int, float] = {}
         self.area: protocol.Result | None = None
         self.volume: protocol.Result | None = None
         self.status: protocol.Status | None = None
@@ -262,22 +270,25 @@ class HueparMeter:
         else:
             self.distance = result
             self._notify_listeners(Topic.DISTANCE)
-            if result.mode == protocol.MODE_SINGLE:
-                if self._total_task is not None:
-                    self._total_task.cancel()
-                self._total_task = self.hass.async_create_background_task(
-                    self._update_total(result.value), f"huepar_ldm total {self.address}"
-                )
+        if result.mode in TOTAL_TOPICS:
+            if self._total_task is not None:
+                self._total_task.cancel()
+            self._total_task = self.hass.async_create_background_task(
+                self._update_total(result, result.value),
+                f"huepar_ldm total {self.address}",
+            )
 
-    async def _update_total(self, reading: float) -> None:
+    async def _update_total(self, result: protocol.Result, reading: float) -> None:
         """Read the running total.
 
         The meter never says whether + or - was used, but it stores the total
         in place of the reading. Ask again if it hasn't stored this one yet.
         """
+        topic = TOTAL_TOPICS[result.mode]
+        previous = self.totals.get(result.mode)
         possible = {round(reading, 5)}
-        if self.total is not None:
-            possible |= {round(self.total + s * reading, 5) for s in (1, -1)}
+        if previous is not None:
+            possible |= {round(previous + s * reading, 5) for s in (1, -1)}
         for attempt in range(1, TOTAL_ATTEMPTS + 1):
             await asyncio.sleep(TOTAL_DELAY)
             self._stored = None
@@ -290,18 +301,26 @@ class HueparMeter:
                 continue
             except HomeAssistantError:
                 return
-            if self._stored is not None and self._stored.mode == protocol.MODE_SINGLE:
+            if self._stored is not None and self._stored.mode == result.mode:
                 value = self._stored.value
-                # With no earlier total to check against, a different value may be
+                # Areas and volumes are stored with their lengths, which tells
+                # us it is the right one. A single reading has nothing else:
+                # with no earlier total to check against, a different value may be
                 # a running total or just not stored yet, so only trust it last.
-                first = self.total is None and attempt == TOTAL_ATTEMPTS
-                if value is not None and (first or round(value, 5) in possible):
-                    self.total = value
-                    self._notify_listeners(Topic.TOTAL)
+                if result.lengths:
+                    trusted = self._stored.lengths == result.lengths
+                else:
+                    last_chance = previous is None and attempt == TOTAL_ATTEMPTS
+                    trusted = last_chance or (
+                        value is not None and round(value, 5) in possible
+                    )
+                if value is not None and trusted:
+                    self.totals[result.mode] = value
+                    self._notify_listeners(topic)
                     return
         # Better unknown than a total that doesn't follow from the reading.
-        self.total = None
-        self._notify_listeners(Topic.TOTAL)
+        self.totals.pop(result.mode, None)
+        self._notify_listeners(topic)
 
     async def _write(self, packet: bytes) -> None:
         if (client := self._client) is None:

@@ -62,7 +62,7 @@
         "name": "Distance"
       },
       "total": {
-        "name": "Total"
+        "name": "Total distance"
       },
       "area": {
         "name": "Area"
@@ -80,7 +80,7 @@
           "battery_low": "Battery too low",
           "out_of_range": "Out of range",
           "weak_signal": "Signal too weak",
-          "strong_signal": "Signal too strong",
+          "strong_signal": "Too much light",
           "calculation": "Can't be calculated",
           "other": "Other"
         }
@@ -90,6 +90,12 @@
       },
       "tilt_y": {
         "name": "Tilt Y"
+      },
+      "total_area": {
+        "name": "Total area"
+      },
+      "total_volume": {
+        "name": "Total volume"
       }
     },
     "switch": {

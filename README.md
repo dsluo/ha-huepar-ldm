@@ -24,7 +24,7 @@ Needs Home Assistant 2026.10 or later and a Bluetooth adapter or
 | Entity | What it does |
 |---|---|
 | Distance | The last result in single, continuous, triangle, height and two-point modes |
-| Total | The running total when you use the meter's + and - buttons |
+| Total distance, Total area, Total volume | The running total when you use the meter's + and - buttons |
 | Area, Volume | The last area or volume |
 | Measure | Fires the laser. In modes with several steps, takes the next one |
 | Continuous measuring | Keeps the laser on and measures. Stops after a minute if started here |
