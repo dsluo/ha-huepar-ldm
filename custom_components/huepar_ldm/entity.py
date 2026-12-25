@@ -7,7 +7,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.entity import Entity
 
-from .device import HueparMeter
+from .device import HueparMeter, Topic
 
 
 class HueparEntity(Entity):
@@ -15,6 +15,7 @@ class HueparEntity(Entity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
+    _topic: Topic | None = None
 
     def __init__(self, meter: HueparMeter, key: str) -> None:
         """Initialize."""
@@ -38,10 +39,11 @@ class HueparEntity(Entity):
         self.async_on_remove(self._meter.async_add_listener(self._handle_update))
 
     @callback
-    def _handle_update(self) -> None:
-        if self._meter.firmware and self.device_entry:
+    def _handle_update(self, topic: Topic) -> None:
+        if topic is Topic.FIRMWARE and self.device_entry and self._meter.firmware:
             if self.device_entry.sw_version != self._meter.firmware:
                 dr.async_get(self.hass).async_update_device(
                     self.device_entry.id, sw_version=self._meter.firmware
                 )
-        self.async_write_ha_state()
+        if topic in (Topic.CONNECTION, self._topic):
+            self.async_write_ha_state()

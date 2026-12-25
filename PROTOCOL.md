@@ -108,8 +108,9 @@ The last payload byte of the base-info reply is the mode, not a constant:
 `BB RR UU MM` (`BB` is battery and `RR` is the reference point, both below). The meter sends this reply again whenever the mode changes.
 
 **Set mode:** `F1 01 01 MM CK8`. The meter echoes it and sends base info.
-Tried with 01, 03 and 10 (`captures/`, 2026-12-25). Setting 02 by command is untested
-and would probably start the laser.
+Tried with 01, 03 and 10 (`captures/`, 2026-12-25). **Setting 02 turns
+the laser on** and starts measuring; setting 01 stops it and turns the laser off within
+about a second. The site's stop command, `F1 04 03 00 07`, does nothing.
 
 | MM | Mode |
 |---|---|
@@ -202,7 +203,6 @@ for the newest stored measurement after a reading gives the total.
 
 ## Still unknown
 
-- Whether continuous measuring can be started by command (it turns the laser on).
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
 - A command for the sound setting. Muting and unmuting with the FUNC button sends

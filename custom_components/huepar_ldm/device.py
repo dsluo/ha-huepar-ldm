@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from enum import Enum, auto
 import logging
 import time
 
@@ -14,15 +15,48 @@ from bleak_retry_connector import BleakClientWithServiceCache, establish_connect
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_call_later
 
 from . import protocol
 
 _LOGGER = logging.getLogger(__name__)
 
 READING_TIMEOUT = 2.0
+SECOND_READING_TIMEOUT = 5.0
+TOTAL_DELAY = 0.5
+TOTAL_ATTEMPTS = 3
+TILT_INTERVAL = 1.0
+# The laser stays on while measuring continuously, so never leave it running.
+CONTINUOUS_LIMIT = 60.0
 STATUS_TIMEOUT = 1.0
 STATUS_ATTEMPTS = 3
 RETRY_COOLDOWN = 5.0
+
+
+ERROR_TEXT = {
+    10: "battery too low",
+    15: "target out of range",
+    16: "signal too weak; try a lighter surface or move closer",
+    18: "signal too strong; try a less reflective surface",
+    26: "the result can't be calculated from these measurements",
+}
+
+
+class Topic(Enum):
+    """What changed, so entities only write when their own value did."""
+
+    CONNECTION = auto()
+    DISTANCE = auto()
+    TOTAL = auto()
+    AREA = auto()
+    VOLUME = auto()
+    STATUS = auto()
+    TILT = auto()
+    ERROR = auto()
+    FIRMWARE = auto()
+
+
+type Listener = Callable[[Topic], None]
 
 
 class HueparMeter:
@@ -33,8 +67,7 @@ class HueparMeter:
         self.hass = hass
         self.address = address
         self.name = name
-        self.distance: float | None = None
-        self.unit_code: int | None = None
+        self._clear()
         self.firmware: str | None = None
         self._client: BleakClientWithServiceCache | None = None
         self._connect_task: asyncio.Task[None] | None = None
@@ -42,24 +75,47 @@ class HueparMeter:
         self._stopped = False
         self._measure_lock = asyncio.Lock()
         self._reading_event = asyncio.Event()
-        self._unit_event = asyncio.Event()
-        self._listeners: set[Callable[[], None]] = set()
+        self._error_code: int | None = None
+        self._status_event = asyncio.Event()
+        self._stored_event = asyncio.Event()
+        self._stored: protocol.Result | None = None
+        self._total_task: asyncio.Task[None] | None = None
+        self._tilt_users = 0
+        self._tilt_time = 0.0
+        self._continuous_started = False
+        self._cancel_limit: Callable[[], None] | None = None
+        self._listeners: set[Listener] = set()
+
+    def _clear(self) -> None:
+        """Forget readings, so reconnecting doesn't look like a new measurement."""
+        self.distance: protocol.Result | None = None
+        self.total: float | None = None
+        self.area: protocol.Result | None = None
+        self.volume: protocol.Result | None = None
+        self.status: protocol.Status | None = None
+        self.tilt: protocol.Tilt | None = None
+        self.error: int | None = None
 
     @property
     def connected(self) -> bool:
         """Return whether the meter is connected and ready."""
         return self._client is not None and self._client.is_connected
 
+    @property
+    def mode(self) -> int | None:
+        """Return the measuring mode."""
+        return self.status.mode if self.status else None
+
     @callback
-    def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+    def async_add_listener(self, listener: Listener) -> Callable[[], None]:
         """Call listener on every change. Return a function that removes it."""
         self._listeners.add(listener)
         return lambda: self._listeners.discard(listener)
 
     @callback
-    def _notify_listeners(self) -> None:
+    def _notify_listeners(self, topic: Topic) -> None:
         for listener in list(self._listeners):
-            listener()
+            listener(topic)
 
     @callback
     def async_advertisement(self, info: bluetooth.BluetoothServiceInfoBleak) -> None:
@@ -93,13 +149,19 @@ class HueparMeter:
             )
             await client.start_notify(protocol.CHAR_DATA, self._on_data)
             self._client = client
-            self._notify_listeners()
+            self._notify_listeners(Topic.CONNECTION)
             await self._write(protocol.GET_VERSION)
-            await self._request_unit()
+            await self._request_status()
+            if self._continuous_started and self.mode == protocol.MODE_CONTINUOUS:
+                # The connection dropped before we could stop the laser.
+                await self._write(protocol.set_mode(protocol.MODE_SINGLE))
+            self._continuous_started = False
+            if self._tilt_users:
+                await self._write(protocol.START_TILT)
         except (BleakError, TimeoutError, HomeAssistantError) as err:
             _LOGGER.debug("%s: connection failed: %s", self.name, err)
             self._retry_after = time.monotonic() + RETRY_COOLDOWN
-            self._client = None
+            self._drop()
             if client is not None:
                 await self._disconnect(client)
         except asyncio.CancelledError:
@@ -109,20 +171,19 @@ class HueparMeter:
             raise
         finally:
             self._connect_task = None
-            self._notify_listeners()
 
-    async def _request_unit(self) -> None:
-        """Ask for the display unit, again if the meter doesn't answer."""
-        self._unit_event.clear()
+    async def _request_status(self) -> None:
+        """Ask for battery and settings, again if the meter doesn't answer."""
+        self._status_event.clear()
         for _ in range(STATUS_ATTEMPTS):
-            await self._write(protocol.GET_BASE_INFO)
+            await self._write(protocol.GET_STATUS)
             try:
                 async with asyncio.timeout(STATUS_TIMEOUT):
-                    await self._unit_event.wait()
+                    await self._status_event.wait()
             except TimeoutError:
                 continue
             return
-        _LOGGER.debug("%s: did not report its display unit", self.name)
+        _LOGGER.debug("%s: did not report its status", self.name)
 
     async def _disconnect(self, client: BleakClientWithServiceCache) -> None:
         try:
@@ -132,31 +193,115 @@ class HueparMeter:
 
     @callback
     def _on_disconnect(self, client: BleakClientWithServiceCache) -> None:
-        if client is not self._client:
+        if client is self._client:
+            self._drop()
+
+    @callback
+    def _drop(self) -> None:
+        """Mark the meter as disconnected."""
+        if self._client is None:
             return
         self._client = None
-        # Forget the reading, so reconnecting doesn't look like a new measurement,
-        # and the unit, which can be changed while disconnected.
-        self.distance = None
-        self.unit_code = None
-        self._notify_listeners()
+        self._clear()
+        self._cancel_continuous_limit()
+        if self._total_task is not None:
+            self._total_task.cancel()
+        self._notify_listeners(Topic.CONNECTION)
 
     @callback
     def _on_data(self, _char: BleakGATTCharacteristic, data: bytearray) -> None:
         message = protocol.parse(bytes(data))
         _LOGGER.debug("%s: received %s: %s", self.name, data.hex(" "), message)
         match message:
-            case protocol.Reading(meters):
-                self.distance = meters
+            case protocol.Result():
+                self._on_result(message)
+            case protocol.Continuous(meters):
+                self.distance = protocol.Result(protocol.MODE_CONTINUOUS, meters)
+                self._notify_listeners(Topic.DISTANCE)
+            case protocol.Stored(result):
+                self._stored = result
+                self._stored_event.set()
+            case protocol.Status(mode=mode):
+                changed = message != self.status
+                self.status = message
+                self._status_event.set()
+                if mode != protocol.MODE_CONTINUOUS:
+                    self._cancel_continuous_limit()
+                if changed:
+                    self._notify_listeners(Topic.STATUS)
+            case protocol.Tilt():
+                now = time.monotonic()
+                if now - self._tilt_time >= TILT_INTERVAL and message != self.tilt:
+                    self._tilt_time = now
+                    self.tilt = message
+                    self._notify_listeners(Topic.TILT)
+            case protocol.MeterError(code):
+                self.error = self._error_code = code
                 self._reading_event.set()
-            case protocol.DisplayUnit(code):
-                self.unit_code = code
-                self._unit_event.set()
+                self._notify_listeners(Topic.ERROR)
             case protocol.Firmware(version):
                 self.firmware = version
-            case _:
+                self._notify_listeners(Topic.FIRMWARE)
+
+    @callback
+    def _on_result(self, result: protocol.Result) -> None:
+        """Handle a finished measurement, or one step of one."""
+        self._error_code = None
+        self._reading_event.set()
+        if self.error is not None:
+            self.error = None
+            self._notify_listeners(Topic.ERROR)
+        if result.value is None:
+            return
+        if result.mode == protocol.MODE_AREA:
+            self.area = result
+            self._notify_listeners(Topic.AREA)
+        elif result.mode == protocol.MODE_VOLUME:
+            self.volume = result
+            self._notify_listeners(Topic.VOLUME)
+        else:
+            self.distance = result
+            self._notify_listeners(Topic.DISTANCE)
+            if result.mode == protocol.MODE_SINGLE:
+                if self._total_task is not None:
+                    self._total_task.cancel()
+                self._total_task = self.hass.async_create_background_task(
+                    self._update_total(result.value), f"huepar_ldm total {self.address}"
+                )
+
+    async def _update_total(self, reading: float) -> None:
+        """Read the running total.
+
+        The meter never says whether + or - was used, but it stores the total
+        in place of the reading. Ask again if it hasn't stored this one yet.
+        """
+        possible = {round(reading, 5)}
+        if self.total is not None:
+            possible |= {round(self.total + s * reading, 5) for s in (1, -1)}
+        for attempt in range(1, TOTAL_ATTEMPTS + 1):
+            await asyncio.sleep(TOTAL_DELAY)
+            self._stored = None
+            self._stored_event.clear()
+            try:
+                await self._write(protocol.GET_LAST_STORED)
+                async with asyncio.timeout(STATUS_TIMEOUT):
+                    await self._stored_event.wait()
+            except TimeoutError:
+                continue
+            except HomeAssistantError:
                 return
-        self._notify_listeners()
+            if self._stored is not None and self._stored.mode == protocol.MODE_SINGLE:
+                value = self._stored.value
+                # With no earlier total to check against, a different value may be
+                # a running total or just not stored yet, so only trust it last.
+                first = self.total is None and attempt == TOTAL_ATTEMPTS
+                if value is not None and (first or round(value, 5) in possible):
+                    self.total = value
+                    self._notify_listeners(Topic.TOTAL)
+                    return
+        # Better unknown than a total that doesn't follow from the reading.
+        self.total = None
+        self._notify_listeners(Topic.TOTAL)
 
     async def _write(self, packet: bytes) -> None:
         if (client := self._client) is None:
@@ -166,25 +311,74 @@ class HueparMeter:
         except (BleakError, TimeoutError) as err:
             raise HomeAssistantError(f"Could not send to {self.name}: {err}") from err
 
-    async def async_set_unit(self, code: int) -> None:
-        """Change the display unit. The meter confirms with an event."""
-        await self._write(protocol.set_unit(code))
+    async def async_send(self, packet: bytes) -> None:
+        """Send a setting. The meter confirms with a status message."""
+        await self._write(packet)
+
+    async def async_start_continuous(self) -> None:
+        """Turn the laser on and measure until stopped, or for a minute."""
+        await self._write(protocol.set_mode(protocol.MODE_CONTINUOUS))
+        self._continuous_started = True
+        self._cancel_continuous_limit()
+
+        async def _limit(_now: object) -> None:
+            self._cancel_limit = None
+            try:
+                await self.async_stop_continuous()
+            except HomeAssistantError as err:
+                _LOGGER.warning("%s: could not stop measuring: %s", self.name, err)
+
+        self._cancel_limit = async_call_later(self.hass, CONTINUOUS_LIMIT, _limit)
+
+    async def async_stop_continuous(self) -> None:
+        """Stop measuring, which also turns the laser off."""
+        await self._write(protocol.set_mode(protocol.MODE_SINGLE))
+        self._continuous_started = False
+        self._cancel_continuous_limit()
+
+    @callback
+    def _cancel_continuous_limit(self) -> None:
+        if self._cancel_limit is not None:
+            self._cancel_limit()
+            self._cancel_limit = None
+
+    async def async_add_tilt_user(self) -> None:
+        """Start tilt reports for the first entity that wants them."""
+        self._tilt_users += 1
+        if self._tilt_users == 1 and self.connected:
+            await self._write(protocol.START_TILT)
+
+    async def async_remove_tilt_user(self) -> None:
+        """Stop tilt reports when no entity wants them."""
+        self._tilt_users -= 1
+        if not self._tilt_users and self.connected:
+            try:
+                await self._write(protocol.STOP_TILT)
+            except HomeAssistantError as err:
+                _LOGGER.debug("%s: could not stop tilt: %s", self.name, err)
 
     async def async_measure(self) -> None:
-        """Take a reading.
+        """Take a reading, or the next step of a multi-step mode.
 
         The command acts like the main button: with the laser off, the first
         press only turns it on, so press again if no reading arrives.
         """
+        if self.mode == protocol.MODE_CONTINUOUS:
+            raise HomeAssistantError(
+                f"{self.name} is measuring continuously; stop that first"
+            )
         async with self._measure_lock:
             self._reading_event.clear()
-            for _ in range(2):
+            for wait in (READING_TIMEOUT, SECOND_READING_TIMEOUT):
                 await self._write(protocol.PRESS_MEASURE)
                 try:
-                    async with asyncio.timeout(READING_TIMEOUT):
+                    async with asyncio.timeout(wait):
                         await self._reading_event.wait()
                 except TimeoutError:
                     continue
+                if (code := self._error_code) is not None:
+                    text = ERROR_TEXT.get(code, "unknown error")
+                    raise HomeAssistantError(f"{self.name}: {text} (Err {code})")
                 return
         raise HomeAssistantError(f"{self.name} did not return a reading")
 
@@ -195,5 +389,10 @@ class HueparMeter:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         if (client := self._client) is not None:
-            self._client = None
+            if self._continuous_started and self.mode == protocol.MODE_CONTINUOUS:
+                try:
+                    await self.async_stop_continuous()
+                except HomeAssistantError as err:
+                    _LOGGER.warning("%s: could not stop measuring: %s", self.name, err)
+            self._drop()
             await self._disconnect(client)

@@ -1,22 +1,45 @@
 """Run the integration in Home Assistant against a fake meter."""
 
 import asyncio
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from bleak.exc import BleakError
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.huepar_ldm import device, protocol
 from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.util import dt as dt_util
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 NAME = "LDM-S120G eeff"
 INFO = SimpleNamespace(address=ADDRESS, name=NAME, connectable=True, device=object())
 READING = bytes.fromhex("f1040100070201315003 10c40167")
+
+
+def pkt(*body):
+    """Frame a reply."""
+    return b"\xf1" + bytes(body) + sum(body).to_bytes(2, "big")
+
+
+def single(meters, stored=False):
+    """Build a single reading, live or from memory."""
+    sign = 0x31 if meters >= 0 else 0x30
+    number = round(abs(meters) * 100_000).to_bytes(3, "big")
+    return pkt(3 if stored else 4, 1, 0, 7, 2, 1, sign, 0x50, *number)
+
+
+AREA_STEP = bytes.fromhex("f1040100070103215003106000f4")
+AREA_DONE = bytes.fromhex("f1040100110103215003106021 5000f35c315001e8aa04d2")
+VOLUME = bytes.fromhex("f104010016010421 5002cd30215003ce9c2150021214315009 7c31053e")
+TWO_POINT = bytes.fromhex("f1040100140110 10023d2150032af0215003af5c30500350e90542")
 
 
 class FakeMeter:
@@ -31,6 +54,12 @@ class FakeMeter:
         self.unit = 2
         self.presses = 0
         self.ignore_status = 0
+        self.mode = 1
+        self.reference = 3
+        self.battery = 60
+        self.stored = []
+        self.error = None
+        self.written = []
 
     async def establish(self, _cls, _dev, _name, on_disconnect, **_kw):
         self.connects += 1
@@ -44,27 +73,34 @@ class FakeMeter:
         assert char == protocol.CHAR_DATA
         self.send = lambda b: cb(None, bytearray(b))
 
-    async def write_gatt_char(self, char, pkt, response):
+    async def write_gatt_char(self, char, cmd, response):
         assert char == protocol.CHAR_COMMAND and response is False
-        if pkt == protocol.GET_VERSION:
+        self.written.append(cmd)
+        if cmd == protocol.GET_VERSION:
             self.send(b'{"bv":"V1.2.2","fv":"1.0.11","i":"s120"}\0')
-        elif pkt == protocol.GET_BASE_INFO:
+        elif cmd == protocol.GET_STATUS:
             if self.ignore_status:
                 self.ignore_status -= 1
             else:
                 self.send_base()
-        elif pkt[:3] == b"\xf1\x01\x03":
-            self.unit = pkt[3]
-            self.send(pkt)
+        elif cmd[:2] == b"\xf1\x01":
+            setattr(self, {1: "mode", 2: "reference", 3: "unit"}[cmd[2]], cmd[3])
+            self.send(cmd)
             self.send_base()
-        elif pkt == protocol.PRESS_MEASURE:
+        elif cmd == protocol.GET_LAST_STORED and self.stored:
+            self.send(self.stored.pop(0) if len(self.stored) > 1 else self.stored[0])
+        elif cmd == protocol.PRESS_MEASURE:
             self.presses += 1
-            if self.laser and not self.dead:
+            if self.laser and self.error:
+                self.send(self.error)
+            elif self.laser and not self.dead:
                 self.send(READING)
             self.laser = not self.laser
 
     def send_base(self):
-        body = bytes([2, 2, 0, 4, 0x3C, 3, self.unit, 1])
+        body = bytes(
+            [2, 2, 0, 4, self.battery, self.reference, self.unit, self.mode]
+        )
         self.send(b"\xf1" + body + sum(body).to_bytes(2, "big"))
 
     async def disconnect(self):
@@ -97,6 +133,8 @@ async def setup(hass):
     with (
         patch.object(device, "establish_connection", meter.establish),
         patch.object(device, "READING_TIMEOUT", 0.05),
+        patch.object(device, "SECOND_READING_TIMEOUT", 0.05),
+        patch.object(device, "TOTAL_DELAY", 0),
         patch.object(device, "STATUS_TIMEOUT", 0.05),
         patch(
             "homeassistant.components.bluetooth.async_register_advertisement_callback",
@@ -177,22 +215,216 @@ async def test_measure_no_reading(hass, setup):
     assert setup.meter.presses == 2
 
 
-async def test_unit(hass, setup):
+@pytest.mark.parametrize(
+    ("entity", "attribute", "codes"),
+    [
+        ("display_unit", "unit", protocol.UNITS),
+        ("mode", "mode", protocol.MODES),
+        ("reference_point", "reference", protocol.REFERENCES),
+    ],
+)
+async def test_selects(hass, setup, entity, attribute, codes):
+    entity_id = f"select.ldm_s120g_eeff_{entity}"
     await setup.advertise()
-    await hass.services.async_call(
-        "select", "select_option", {"entity_id": UNIT, "option": "m"}, blocking=True
-    )
-    assert setup.meter.unit == 1
-    assert hass.states.get(UNIT).state == "m"
-    for code, option in protocol.UNITS.items():
-        setup.meter.unit = code
+    for code, option in codes.items():
+        # changed on the meter
+        setattr(setup.meter, attribute, code)
         setup.meter.send_base()
-        await hass.async_block_till_done()
-        assert hass.states.get(UNIT).state == option
-    setup.meter.unit = 9
+        assert hass.states.get(entity_id).state == option
+    for code, option in codes.items():
+        # changed in Home Assistant
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": entity_id, "option": option},
+            blocking=True,
+        )
+        assert getattr(setup.meter, attribute) == code
+        assert hass.states.get(entity_id).state == option
+    setattr(setup.meter, attribute, 0x7F)
     setup.meter.send_base()
+    assert hass.states.get(entity_id).state == "unknown"
+
+
+def state(hass, key, domain="sensor"):
+    return hass.states.get(f"{domain}.ldm_s120g_eeff_{key}")
+
+
+async def test_area_volume_and_two_point(hass, setup):
+    await setup.advertise()
+    setup.meter.send(AREA_STEP)
+    assert state(hass, "area").state == "unknown"
+    setup.meter.send(AREA_DONE)
+    assert float(state(hass, "area").state) == 1.25098
+    assert state(hass, "area").attributes["lengths_m"] == [2.008, 0.623]
+    setup.meter.send(VOLUME)
+    assert float(state(hass, "volume").state) == 6.21617
+    assert state(hass, "distance").state == "unknown"
+    setup.meter.send(TWO_POINT)
+    distance = state(hass, "distance")
+    assert float(distance.state) == -2.17321
+    assert distance.attributes["mode"] == "two_point"
+    assert distance.attributes["angle"] == -57.3
+    assert protocol.GET_LAST_STORED not in setup.meter.written
+
+
+async def send_and_settle(hass, setup, reading, *stored):
+    setup.meter.stored = [single(value, stored=True) for value in stored]
+    setup.meter.send(single(reading))
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_total_follows_the_meter(hass, setup):
+    """The session captured from the real meter, with + then -."""
+    await setup.advertise()
+    await send_and_settle(hass, setup, 2.406, 2.406)
+    assert float(state(hass, "total").state) == 2.406
+    await send_and_settle(hass, setup, 1.370, 3.776)
+    assert float(state(hass, "total").state) == 3.776
+    assert float(state(hass, "distance").state) == 1.370
+    # the meter hasn't stored the new total yet when first asked
+    await send_and_settle(hass, setup, 1.203, 3.776, 2.573)
+    assert float(state(hass, "total").state) == 2.573
+    # a new measurement starts over
+    await send_and_settle(hass, setup, 1.0, 1.0)
+    assert float(state(hass, "total").state) == 1.0
+
+
+async def test_total_on_first_reading(hass, setup):
+    await setup.advertise()
+    # an older stored value is replaced in time
+    await send_and_settle(hass, setup, 1.0, 9.0, 1.0)
+    assert float(state(hass, "total").state) == 1.0
+
+
+async def test_total_joins_a_running_sum(hass, setup):
+    await setup.advertise()
+    await send_and_settle(hass, setup, 1.0, 5.0)
+    assert float(state(hass, "total").state) == 5.0
+
+
+async def test_total_is_unknown_when_it_does_not_add_up(hass, setup):
+    await setup.advertise()
+    await send_and_settle(hass, setup, 1.0, 1.0)
+    await send_and_settle(hass, setup, 2.0, 7.0)
+    assert state(hass, "total").state == "unknown"
+    assert float(state(hass, "distance").state) == 2.0
+
+
+async def test_unrelated_updates_do_not_repeat_a_reading(hass, setup):
+    await setup.advertise()
+    setup.meter.send(READING)
+    before = state(hass, "distance").last_updated
+    await asyncio.sleep(0.01)
+    setup.meter.battery = 100
+    setup.meter.send_base()
+    assert state(hass, "battery").state == "100"
+    assert state(hass, "distance").last_updated == before
+
+
+async def test_error(hass, setup):
+    await setup.advertise()
+    assert state(hass, "error").state == "none"
+    setup.meter.error = bytes.fromhex("f10501161c")
+    with pytest.raises(HomeAssistantError, match=r"too weak.*Err 16"):
+        await press(hass)
+    assert state(hass, "error").state == "weak_signal"
+    setup.meter.error = None
+    await press(hass)
+    assert state(hass, "error").state == "none"
+    setup.meter.send(bytes.fromhex("f10501999f"))
+    assert state(hass, "error").state == "other"
+
+
+async def switch(hass, action):
+    await hass.services.async_call(
+        "switch",
+        action,
+        {"entity_id": "switch.ldm_s120g_eeff_continuous_measuring"},
+        blocking=True,
+    )
+
+
+async def test_continuous(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    assert setup.meter.mode == protocol.MODE_CONTINUOUS
+    assert state(hass, "continuous_measuring", "switch").state == "on"
+    setup.meter.send(bytes.fromhex("f1040200050150031574 00e8"))
+    assert float(state(hass, "distance").state) == 2.021
+    with pytest.raises(HomeAssistantError, match="continuously"):
+        await press(hass)
+    await switch(hass, "turn_off")
+    assert setup.meter.mode == protocol.MODE_SINGLE
+    assert state(hass, "continuous_measuring", "switch").state == "off"
+
+
+async def test_continuous_stops_after_a_minute(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=50))
     await hass.async_block_till_done()
-    assert hass.states.get(UNIT).state == "unknown"
+    assert setup.meter.mode == protocol.MODE_CONTINUOUS
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=62))
+    await hass.async_block_till_done()
+    assert setup.meter.mode == protocol.MODE_SINGLE
+
+
+async def test_meter_started_continuous_is_left_alone(hass, setup):
+    await setup.advertise()
+    setup.meter.mode = protocol.MODE_CONTINUOUS
+    setup.meter.send_base()
+    assert state(hass, "continuous_measuring", "switch").state == "on"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=62))
+    await hass.async_block_till_done()
+    setup.meter.drop()
+    await setup.advertise()
+    assert setup.meter.mode == protocol.MODE_CONTINUOUS
+
+
+async def test_laser_is_stopped_after_a_dropped_connection(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    setup.meter.drop()
+    await hass.async_block_till_done()
+    assert setup.meter.mode == protocol.MODE_CONTINUOUS
+    await setup.advertise()
+    assert setup.meter.mode == protocol.MODE_SINGLE
+
+
+async def test_laser_is_stopped_on_unload(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    assert await hass.config_entries.async_unload(setup.entry.entry_id)
+    assert setup.meter.mode == protocol.MODE_SINGLE
+    assert not setup.meter.is_connected
+
+
+async def test_tilt_is_off_by_default(hass, setup):
+    await setup.advertise()
+    assert state(hass, "tilt_x") is None
+    assert protocol.START_TILT not in setup.meter.written
+
+
+async def test_tilt(hass, setup):
+    registry = er.async_get(hass)
+    for axis in ("x", "y"):
+        registry.async_update_entity(f"sensor.ldm_s120g_eeff_tilt_{axis}", disabled_by=None)
+    assert await hass.config_entries.async_reload(setup.entry.entry_id)
+    await hass.async_block_till_done()
+    await setup.advertise()
+    assert setup.meter.written.count(protocol.START_TILT) == 1
+    setup.meter.send(bytes.fromhex("f10201000410f110380150"))
+    assert float(state(hass, "tilt_x").state) == 24.1
+    assert float(state(hass, "tilt_y").state) == 5.6
+    # reports come about 7 times a second; only one a second is used
+    setup.meter.send(bytes.fromhex("f1020100040003100000 1a"))
+    assert float(state(hass, "tilt_x").state) == 24.1
+    setup.entry.runtime_data._tilt_time = 0
+    setup.meter.send(bytes.fromhex("f1020100040003100000 1a"))
+    assert float(state(hass, "tilt_x").state) == -0.3
+    assert await hass.config_entries.async_unload(setup.entry.entry_id)
+    assert setup.meter.written[-1] == protocol.STOP_TILT
 
 
 async def test_unit_request_is_retried(hass, setup):

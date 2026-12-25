@@ -9,7 +9,7 @@ from homeassistant.core import Event, HomeAssistant
 
 from .device import HueparMeter
 
-PLATFORMS = [Platform.BUTTON, Platform.SELECT, Platform.SENSOR]
+PLATFORMS = [Platform.BUTTON, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
 
 type HueparConfigEntry = ConfigEntry[HueparMeter]
 

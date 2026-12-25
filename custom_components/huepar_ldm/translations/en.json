@@ -2,10 +2,14 @@
   "config": {
     "flow_title": "{name}",
     "step": {
-      "confirm": { "description": "Do you want to set up {name}?" },
+      "confirm": {
+        "description": "Do you want to set up {name}?"
+      },
       "user": {
         "description": "Choose a meter.",
-        "data": { "address": "Meter" }
+        "data": {
+          "address": "Meter"
+        }
       }
     },
     "abort": {
@@ -15,7 +19,11 @@
     }
   },
   "entity": {
-    "button": { "measure": { "name": "Measure" } },
+    "button": {
+      "measure": {
+        "name": "Measure"
+      }
+    },
     "select": {
       "display_unit": {
         "name": "Display unit",
@@ -26,8 +34,68 @@
           "in_fraction": "Fractional inches",
           "ft_in_fraction": "Feet and fractional inches"
         }
+      },
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "single": "Single",
+          "area": "Area",
+          "volume": "Volume",
+          "height_angle": "Height by angle",
+          "triangle": "Triangle",
+          "triangle_full": "Two triangles, full height",
+          "triangle_partial": "Two triangles, partial height",
+          "two_point": "Distance between two points"
+        }
+      },
+      "reference": {
+        "name": "Reference point",
+        "state": {
+          "front": "Front",
+          "middle": "Middle",
+          "back": "Back"
+        }
       }
     },
-    "sensor": { "distance": { "name": "Distance" } }
+    "sensor": {
+      "distance": {
+        "name": "Distance"
+      },
+      "total": {
+        "name": "Total"
+      },
+      "area": {
+        "name": "Area"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "error": {
+        "name": "Error",
+        "state": {
+          "none": "No error",
+          "battery_low": "Battery too low",
+          "out_of_range": "Out of range",
+          "weak_signal": "Signal too weak",
+          "strong_signal": "Signal too strong",
+          "calculation": "Can't be calculated",
+          "other": "Other"
+        }
+      },
+      "tilt_x": {
+        "name": "Tilt X"
+      },
+      "tilt_y": {
+        "name": "Tilt Y"
+      }
+    },
+    "switch": {
+      "continuous": {
+        "name": "Continuous measuring"
+      }
+    }
   }
 }
