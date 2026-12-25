@@ -13,3 +13,5 @@
 {"t": 48.04, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 01 0b 21 50 04 5f ec 01 d8", "note": "[ck16 ok, DIST 2.867 m = 9.406 ft (setting byte 01)] ascii='.......!P._...'"}
 {"t": 50.95, "kind": "rx", "char": "ae02", "len": 19, "hex": "f1 04 01 00 0c 01 0b 21 50 04 5f ec 21 50 03 86 58 03 2f", "note": "[ck16 ok, DIST 2.310 m = 7.579 ft (setting byte 01)] ascii='.......!P._.!P..X./'"}
 {"t": 53.111, "kind": "rx", "char": "ae02", "len": 29, "hex": "f1 04 01 00 16 01 0b 21 50 04 5f ec 21 50 03 86 58 21 50 03 64 c0 31 50 01 ce d5 06 f6", "note": "[ck16 ok, DIST 1.185 m = 3.887 ft (setting byte 01)] ascii='.......!P._.!P..X!P.d.1P.....'"}
+{"t": 87.49, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 10 00 58", "note": "[ck8 ok, ck16 ok] ascii='.....<....X'"}
+{"t": 89.35, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 00 00 48", "note": "[ck8 ok, ck16 ok] ascii='.....<....H'"}

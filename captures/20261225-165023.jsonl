@@ -1,0 +1,11 @@
+{"t": 11.489, "kind": "found", "name": "LDM-S120G eeff", "address": "00000000-0000-0000-0000-000000000000", "rssi": -83, "svc": [], "mfr": {}}
+{"t": 14.906, "kind": "conn", "mtu": 185}
+{"t": 14.965, "kind": "sub", "char": "ae02"}
+{"t": 15.025, "kind": "sub", "char": "ae05"}
+{"t": 15.025, "kind": "tx", "label": "send", "hex": "f1 02 02 01 05"}
+{"t": 15.175, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 10 00 58", "note": "[ck8 ok, ck16 ok] ascii='.....<....X'"}
+{"t": 17.027, "kind": "tx", "label": "send", "hex": "f1 01 01 10 12"}
+{"t": 17.155, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 01 10 12", "note": "[ck8 ok] ascii='.....'"}
+{"t": 17.215, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 10 00 58", "note": "[ck8 ok, ck16 ok] ascii='.....<....X'"}
+{"t": 37.346, "kind": "rx", "char": "ae02", "len": 17, "hex": "f1 04 01 00 0a 01 10 10 00 dc 21 50 03 2a f0 02 9a", "note": "[ck16 ok, DIST 2.076 m = 6.811 ft (setting byte 01)] ascii='..........!P.*...'"}
+{"t": 43.256, "kind": "rx", "char": "ae02", "len": 27, "hex": "f1 04 01 00 14 01 10 10 02 3d 21 50 03 2a f0 21 50 03 af 5c 30 50 03 50 e9 05 42", "note": "[ck16 ok, DIST 2.173 m = 7.130 ft (setting byte 01)] ascii='.........=!P.*.!P..\\\\0P.P..B'"}

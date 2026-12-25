@@ -108,12 +108,12 @@ The last payload byte of the base-info reply is the mode, not a constant:
 `BB RR UU MM` (`BB` is battery and `RR` is the reference point, both below). The meter sends this reply again whenever the mode changes.
 
 **Set mode:** `F1 01 01 MM CK8`. The meter echoes it and sends base info.
-Tried with 03 and 01 (`captures/`, 2026-12-25). Setting 02 by command is untested
+Tried with 01, 03 and 10 (`captures/`, 2026-12-25). Setting 02 by command is untested
 and would probably start the laser.
 
 | MM | Mode |
 |---|---|
-| 00 | seen briefly on the way back to single; meaning unknown |
+| 00 | the stored-measurements screen |
 | 01 | single |
 | 02 | continuous |
 | 03 | area |
@@ -122,6 +122,7 @@ and would probably start the laser.
 | 08 | triangle: slanted side and base give height |
 | 0A | two triangles, full height: shots up, level, down (or any outer, level, outer) |
 | 0B | two triangles, part of the height: shots top, middle, level |
+| 10 | distance between two points: two shots from one spot plus the angle turned |
 
 ## Reference point
 
@@ -156,9 +157,12 @@ the one-entry case. Entries:
 
 | Tag | Size | Contents |
 |---|---|---|
-| `11` | 3 | angle: 16-bit, tenths of a degree (sign of a downward shot not checked) |
+| `11` | 3 | angle: 16-bit, tenths of a degree |
 | `21 50` | 5 | measured or intermediate length: 24-bit, 1/100000 m |
 | `31 50` | 5 | result: 24-bit, 1/100000 of m, m2 or m3 depending on the mode |
+
+The low digit of a tag is the sign: 1 is positive, 0 is negative, so `10` is a
+negative angle and `30` a negative result.
 
 The `5` in `50` may be the number of decimals, which would matter for results
 over 167.77215, the most 24 bits can hold. Not checked.
@@ -168,7 +172,11 @@ far, and `31` appears only in the last. Checked against the screen: area
 2.008 x 0.623 = 1.251 m2; volume 1.836 x 2.495 x 1.357 = 6.216 m3; mode 08 2.757,
 2.249 -> 1.595 m. Mode 07 sends angle, slanted length, distance, height:
 37.3 deg, 2.518, 2.003, 1.526 m. Mode 0A 2.744, 2.179, 2.395 -> 2.662 m. Mode 0B
-2.867, 2.310, 2.224 -> 1.185 m.
+2.867, 2.310, 2.224 -> 1.185 m. Mode 10 -57.3 deg, 2.076, 2.415 -> -2.173 m.
+
+In mode 10 the first packet holds the tilt of the first shot. The second holds the
+angle turned between the shots, both lengths, and the distance between the points,
+which takes the sign of the angle.
 
 ## Continuous
 
@@ -186,6 +194,6 @@ end marker. Continuous and failed measurements weren't in the list.
 
 ## Still unknown
 
-- Mode 10 (the site calls it height tracking), if this meter has it.
+- Whether continuous measuring can be started by command (it turns the laser on).
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
