@@ -104,8 +104,54 @@ Each axis is a 12-bit number in tenths of a degree, plus a sign bit: `10` set in
 the high byte means positive, clear means negative. Checked against the screen:
 `10 F1 10 38` was X +24.1, Y +5.6. `00 03` is X -0.3.
 
+## Modes
+
+The last payload byte of the base-info reply is the mode, not a constant:
+`3C ?? UU MM`. The meter sends this reply again whenever the mode changes.
+
+**Set mode:** `F1 01 01 MM CK8`. The meter echoes it and sends base info.
+Tried with 03 and 01 (`captures/`, 2026-12-25). Setting 02 by command is untested
+and would probably start the laser.
+
+| MM | Mode |
+|---|---|
+| 00 | seen briefly on the way back to single; meaning unknown |
+| 01 | single |
+| 02 | continuous |
+| 03 | area |
+| 04 | volume |
+| 07 | height and distance from one slanted shot plus tilt |
+| 08 | triangle: slanted side and base give height |
+
+## Results in every mode but continuous
+
+`F1 04 01 00 LEN | UU MM | entries | CK16`. The single reading described above is
+the one-entry case. Entries:
+
+| Tag | Size | Contents |
+|---|---|---|
+| `11` | 3 | angle: 16-bit, tenths of a degree (sign of a downward shot not checked) |
+| `21 50` | 5 | measured or intermediate length: 24-bit, 1/100000 m |
+| `31 50` | 5 | result: 24-bit, 1/100000 of m, m2 or m3 depending on the mode |
+
+The `5` in `50` may be the number of decimals, which would matter for results
+over 167.77215, the most 24 bits can hold. Not checked.
+
+In multi-step modes the meter sends a packet after each step with the entries so
+far, and `31` appears only in the last. Checked against the screen: area
+2.008 x 0.623 = 1.251 m2; volume 1.836 x 2.495 x 1.357 = 6.216 m3; mode 08 2.757,
+2.249 -> 1.595 m. Mode 07 sends angle, slanted length, distance, height; checked
+by trigonometry only.
+
+## Continuous
+
+`F1 04 02 00 05 | UU 50 D2 D1 D0 | CK16` about every 0.6 s, and `F1 04 03 00 07`
+when it stops. No final result or min/max is sent. Stream max, min and last matched
+the screen (2.253, 1.395, 2.021 m).
+
 ## Still unknown
 
-- Area, volume and Pythagoras payloads.
+- Modes 0A, 0B and 10, and how errors are reported.
+- The `3C` (battery?) and `??` (always 03, reference point?) bytes of base info.
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
