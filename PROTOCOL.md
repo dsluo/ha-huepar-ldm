@@ -98,6 +98,10 @@ the meter sends about 7 a second:
 
 `F1 02 01 00 04 | XH XL | YH YL | CK16`
 
+Reports carry on after a disconnect, until stopped, and measuring works normally while
+they are on. Commands get no acknowledgement: a stop sent about 20 ms before
+disconnecting never took effect, so wait before closing the connection.
+
 Each axis is a 12-bit number in tenths of a degree, plus a sign bit: `10` set in
 the high byte means positive, clear means negative. Checked against the screen:
 `10 F1 10 38` was X +24.1, Y +5.6. `00 03` is X -0.3.
@@ -203,8 +207,8 @@ for the newest stored measurement after a reading gives the total.
 
 Areas work the same way: 0.956 x 2.005 and then + 1.047 x 1.669 sent 1.91678 and
 1.74744 m2, and stored 1.91678 and 3.66422 m2. The stored entry keeps the lengths of
-the last area, so it can be matched to the reading. Volumes should do the same (the
-manual says they can be added), but that hasn't been captured.
+the last area, so it can be matched to the reading. Volumes do the same:
+3.81687 and then - 0.04678 m3 was stored as 3.7701 m3.
 
 ## Still unknown
 

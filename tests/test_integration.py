@@ -60,6 +60,8 @@ class FakeMeter:
         self.stored = []
         self.error = None
         self.written = []
+        self.lose = {}
+        self.times = []
 
     async def establish(self, _cls, _dev, _name, on_disconnect, **_kw):
         self.connects += 1
@@ -76,6 +78,10 @@ class FakeMeter:
     async def write_gatt_char(self, char, cmd, response):
         assert char == protocol.CHAR_COMMAND and response is False
         self.written.append(cmd)
+        self.times.append(asyncio.get_running_loop().time())
+        if self.lose.get(cmd):
+            self.lose[cmd] -= 1
+            return
         if cmd == protocol.GET_VERSION:
             self.send(b'{"bv":"V1.2.2","fv":"1.0.11","i":"s120"}\0')
         elif cmd == protocol.GET_STATUS:
@@ -104,6 +110,7 @@ class FakeMeter:
         self.send(b"\xf1" + body + sum(body).to_bytes(2, "big"))
 
     async def disconnect(self):
+        self.closed_at = asyncio.get_running_loop().time()
         self.drop()
 
     def drop(self):
@@ -135,6 +142,8 @@ async def setup(hass):
         patch.object(device, "READING_TIMEOUT", 0.05),
         patch.object(device, "SECOND_READING_TIMEOUT", 0.05),
         patch.object(device, "TOTAL_DELAY", 0),
+        patch.object(device, "STOP_TIMEOUT", 0.05),
+        patch.object(device, "DISCONNECT_DELAY", 0.05),
         patch.object(device, "STATUS_TIMEOUT", 0.05),
         patch(
             "homeassistant.components.bluetooth.async_register_advertisement_callback",
@@ -434,6 +443,41 @@ async def test_laser_is_stopped_on_unload(hass, setup):
     assert not setup.meter.is_connected
 
 
+STOP_LASER = protocol.set_mode(protocol.MODE_SINGLE)
+
+
+async def test_lost_laser_stop_is_repeated(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    setup.meter.lose = {STOP_LASER: 2}
+    await switch(hass, "turn_off")
+    assert setup.meter.mode == protocol.MODE_SINGLE
+
+
+async def test_unconfirmed_laser_stop_is_reported(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    setup.meter.lose = {STOP_LASER: 3}
+    with pytest.raises(HomeAssistantError, match="laser may still be on"):
+        await switch(hass, "turn_off")
+    assert state(hass, "continuous_measuring", "switch").state == "on"
+
+
+async def test_unload_repeats_a_lost_laser_stop_before_disconnecting(hass, setup):
+    await setup.advertise()
+    await switch(hass, "turn_on")
+    setup.meter.lose = {STOP_LASER: 1}
+    assert await hass.config_entries.async_unload(setup.entry.entry_id)
+    assert setup.meter.mode == protocol.MODE_SINGLE
+    assert setup.meter.closed_at - setup.meter.times[-1] >= 0.045
+
+
+async def test_leftover_tilt_reports_are_stopped(hass, setup):
+    """The meter keeps sending them after a connection drops."""
+    await setup.advertise()
+    assert setup.meter.written.count(protocol.STOP_TILT) == 1
+
+
 async def test_tilt_is_off_by_default(hass, setup):
     await setup.advertise()
     assert state(hass, "tilt_x") is None
@@ -459,6 +503,8 @@ async def test_tilt(hass, setup):
     assert float(state(hass, "tilt_x").state) == -0.3
     assert await hass.config_entries.async_unload(setup.entry.entry_id)
     assert setup.meter.written[-1] == protocol.STOP_TILT
+    # a command sent right before disconnecting is lost
+    assert setup.meter.closed_at - setup.meter.times[-1] >= 0.045
 
 
 async def test_unit_request_is_retried(hass, setup):
