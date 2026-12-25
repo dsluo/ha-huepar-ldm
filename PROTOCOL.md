@@ -192,6 +192,14 @@ second, in the same layout as a live result but starting `F1 03 01` instead of
 `F1 04 01`. Multi-step results are stored whole. There is no timestamp, number or
 end marker. Continuous and failed measurements weren't in the list.
 
+## Adding and subtracting
+
+The + and - buttons work on the meter only. Each shot arrives as an ordinary single
+reading, with nothing to say it was added or subtracted. The stored measurement,
+though, holds the running total instead of the raw reading: shots of 2.406, 1.370 (+)
+and 1.203 (-) were stored as 2.406, 3.776 and 2.573 m, matching the screen. So asking
+for the newest stored measurement after a reading gives the total.
+
 ## Still unknown
 
 - Whether continuous measuring can be started by command (it turns the laser on).
