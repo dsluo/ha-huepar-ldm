@@ -6,7 +6,7 @@ https://s120.supported.systems/developer/, this file wins.
 
 ## Device
 
-- Advertises as `LDM-S120G eeff` (last 4 hex of its address). No service
+- Advertises as `LDM-S120G eeff` (last 4 hex of its address, replaced here). No service
   UUIDs or manufacturer data in the advertisement: match on name `LDM-*`.
 - Firmware reply: `{"bv":"V1.2.2","fv":"1.0.11","i":"s120"}`.
 - No pairing. MTU negotiated to 185 on macOS.
