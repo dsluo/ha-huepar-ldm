@@ -1,0 +1,25 @@
+{"t": 13.013, "kind": "found", "name": "LDM-S120G eeff", "address": "00000000-0000-0000-0000-000000000000", "rssi": -89, "svc": [], "mfr": {}}
+{"t": 15.297, "kind": "conn", "mtu": 185}
+{"t": 15.357, "kind": "sub", "char": "ae02"}
+{"t": 15.417, "kind": "sub", "char": "ae05"}
+{"t": 15.417, "kind": "tx", "label": "GET_DEVICE_MAC", "hex": "f1 03 02 05"}
+{"t": 15.537, "kind": "rx", "char": "ae02", "len": 18, "hex": "f1 03 00 0c 61 61 62 62 63 63 64 64 65 65 66 66 04 b9", "note": "[ck16 ok] ascii='....aabbccddeeff..'"}
+{"t": 17.418, "kind": "tx", "label": "GET_DEVICE_VERSION", "hex": "f1 03 03 06"}
+{"t": 17.578, "kind": "rx", "char": "ae02", "len": 41, "hex": "7b 22 62 76 22 3a 22 56 31 2e 32 2e 32 22 2c 22 66 76 22 3a 22 31 2e 30 2e 31 31 22 2c 22 69 22 3a 22 73 31 32 30 22 7d 00", "note": "[not F1-framed] ascii='{\"bv\":\"V1.2.2\",\"fv\":\"1.0.11\",\"i\":\"s120\"}.'"}
+{"t": 19.42, "kind": "tx", "label": "GET_DEVICE_BASE_INFO", "hex": "f1 02 02 01 05"}
+{"t": 19.527, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 03 01 00 4b", "note": "[ck8 ok, ck16 ok] ascii='.....<....K'"}
+{"t": 21.421, "kind": "tx", "label": "CLICK_MEASURE_BUTTON", "hex": "f1 04 01 01 06"}
+{"t": 22.377, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 03 01 31 50 02 16 60 01 09", "note": "[ck16 ok] ascii='.......1P..`..'"}
+{"t": 43.017, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 03 01 31 50 01 fb d0 02 5d", "note": "[ck16 ok] ascii='.......1P....]'"}
+{"t": 45.747, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 03 01 31 50 03 11 f0 01 95", "note": "[ck16 ok] ascii='.......1P.....'"}
+{"t": 51.747, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 03 04 08", "note": "[ck8 ok] ascii='.....'"}
+{"t": 51.777, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 04 01 00 4c", "note": "[ck8 ok, ck16 ok] ascii='.....<....L'"}
+{"t": 53.157, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 03 05 09", "note": "[ck8 ok] ascii='.....'"}
+{"t": 53.186, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 05 01 00 4d", "note": "[ck8 ok, ck16 ok] ascii='.....<....M'"}
+{"t": 55.227, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 03 01 05", "note": "[ck8 ok] ascii='.....'"}
+{"t": 55.227, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 01 00 49", "note": "[ck8 ok, ck16 ok] ascii='.....<....I'"}
+{"t": 58.257, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 01 01 31 50 03 2b 54 01 11", "note": "[ck16 ok] ascii='.......1P.+T..'"}
+{"t": 79.316, "kind": "rx", "char": "ae02", "len": 5, "hex": "f1 01 03 02 06", "note": "[ck8 ok] ascii='.....'"}
+{"t": 79.346, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 02 01 00 4a", "note": "[ck8 ok, ck16 ok] ascii='.....<....J'"}
+{"t": 113.425, "kind": "disc"}
+{"t": 113.426, "kind": "done"}

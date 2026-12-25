@@ -1,0 +1,10 @@
+{"t": 1.313, "kind": "found", "name": "LDM-S120G eeff", "address": "00000000-0000-0000-0000-000000000000", "rssi": -85, "svc": [], "mfr": {}}
+{"t": 3.389, "kind": "conn", "mtu": 185}
+{"t": 3.449, "kind": "sub", "char": "ae02"}
+{"t": 3.509, "kind": "sub", "char": "ae05"}
+{"t": 3.509, "kind": "tx", "label": "send", "hex": "f1 04 01 01 06"}
+{"t": 6.51, "kind": "tx", "label": "send", "hex": "f1 04 01 01 06"}
+{"t": 7.229, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 02 01 31 50 03 10 c4 01 67", "note": "[ck16 ok, DIST 2.009 m = 6.591 ft (setting byte 02)] ascii='.......1P....g'"}
+{"t": 9.511, "kind": "tx", "label": "send", "hex": "f1 04 01 01 06"}
+{"t": 17.514, "kind": "disc"}
+{"t": 17.514, "kind": "done"}

@@ -1,0 +1,33 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "confirm": { "description": "Do you want to set up {name}?" },
+      "user": {
+        "description": "Choose a meter.",
+        "data": { "address": "Meter" }
+      }
+    },
+    "abort": {
+      "already_configured": "This meter is already set up.",
+      "already_in_progress": "This meter is already being set up.",
+      "no_devices_found": "No meter found. Turn it on, disconnect it from the Huepar app, and try again."
+    }
+  },
+  "entity": {
+    "button": { "measure": { "name": "Measure" } },
+    "select": {
+      "display_unit": {
+        "name": "Display unit",
+        "state": {
+          "m": "Meters",
+          "ft": "Feet",
+          "in": "Inches",
+          "in_fraction": "Fractional inches",
+          "ft_in_fraction": "Feet and fractional inches"
+        }
+      }
+    },
+    "sensor": { "distance": { "name": "Distance" } }
+  }
+}
