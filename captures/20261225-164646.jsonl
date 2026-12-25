@@ -1,0 +1,15 @@
+{"t": 5.184, "kind": "found", "name": "LDM-S120G eeff", "address": "00000000-0000-0000-0000-000000000000", "rssi": -79, "svc": [], "mfr": {}}
+{"t": 7.241, "kind": "conn", "mtu": 185}
+{"t": 7.3, "kind": "sub", "char": "ae02"}
+{"t": 7.36, "kind": "sub", "char": "ae05"}
+{"t": 7.361, "kind": "tx", "label": "send", "hex": "f1 02 02 01 05"}
+{"t": 7.511, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 07 00 4f", "note": "[ck8 ok, ck16 ok] ascii='.....<....O'"}
+{"t": 11.501, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 08 00 50", "note": "[ck8 ok, ck16 ok] ascii='.....<....P'"}
+{"t": 16.391, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 0a 00 52", "note": "[ck8 ok, ck16 ok] ascii='.....<....R'"}
+{"t": 23.831, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 01 0a 21 50 04 2f e0 01 9b", "note": "[ck16 ok, DIST 2.744 m = 9.003 ft (setting byte 01)] ascii='.......!P./...'"}
+{"t": 25.691, "kind": "rx", "char": "ae02", "len": 19, "hex": "f1 04 01 00 0c 01 0a 21 50 04 2f e0 21 50 03 53 2c 02 93", "note": "[ck16 ok, DIST 2.179 m = 7.149 ft (setting byte 01)] ascii='.......!P./.!P.S,..'"}
+{"t": 31.061, "kind": "rx", "char": "ae02", "len": 29, "hex": "f1 04 01 00 16 01 0a 21 50 04 2f e0 21 50 03 53 2c 21 50 03 a7 8c 31 50 04 0f c0 05 98", "note": "[ck16 ok, DIST 2.662 m = 8.733 ft (setting byte 01)] ascii='.......!P./.!P.S,!P...1P.....'"}
+{"t": 45.521, "kind": "rx", "char": "ae02", "len": 11, "hex": "f1 02 02 00 04 3c 03 01 0b 00 53", "note": "[ck8 ok, ck16 ok] ascii='.....<....S'"}
+{"t": 48.04, "kind": "rx", "char": "ae02", "len": 14, "hex": "f1 04 01 00 07 01 0b 21 50 04 5f ec 01 d8", "note": "[ck16 ok, DIST 2.867 m = 9.406 ft (setting byte 01)] ascii='.......!P._...'"}
+{"t": 50.95, "kind": "rx", "char": "ae02", "len": 19, "hex": "f1 04 01 00 0c 01 0b 21 50 04 5f ec 21 50 03 86 58 03 2f", "note": "[ck16 ok, DIST 2.310 m = 7.579 ft (setting byte 01)] ascii='.......!P._.!P..X./'"}
+{"t": 53.111, "kind": "rx", "char": "ae02", "len": 29, "hex": "f1 04 01 00 16 01 0b 21 50 04 5f ec 21 50 03 86 58 21 50 03 64 c0 31 50 01 ce d5 06 f6", "note": "[ck16 ok, DIST 1.185 m = 3.887 ft (setting byte 01)] ascii='.......!P._.!P..X!P.d.1P.....'"}

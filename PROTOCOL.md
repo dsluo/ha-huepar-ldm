@@ -120,6 +120,8 @@ and would probably start the laser.
 | 04 | volume |
 | 07 | height and distance from one slanted shot plus tilt |
 | 08 | triangle: slanted side and base give height |
+| 0A | two triangles, full height: shots up, level, down (or any outer, level, outer) |
+| 0B | two triangles, part of the height: shots top, middle, level |
 
 ## Reference point
 
@@ -164,8 +166,9 @@ over 167.77215, the most 24 bits can hold. Not checked.
 In multi-step modes the meter sends a packet after each step with the entries so
 far, and `31` appears only in the last. Checked against the screen: area
 2.008 x 0.623 = 1.251 m2; volume 1.836 x 2.495 x 1.357 = 6.216 m3; mode 08 2.757,
-2.249 -> 1.595 m. Mode 07 sends angle, slanted length, distance, height; checked
-by trigonometry only.
+2.249 -> 1.595 m. Mode 07 sends angle, slanted length, distance, height:
+37.3 deg, 2.518, 2.003, 1.526 m. Mode 0A 2.744, 2.179, 2.395 -> 2.662 m. Mode 0B
+2.867, 2.310, 2.224 -> 1.185 m.
 
 ## Continuous
 
@@ -183,6 +186,6 @@ end marker. Continuous and failed measurements weren't in the list.
 
 ## Still unknown
 
-- Modes 0A, 0B and 10.
+- Mode 10 (the site calls it height tracking), if this meter has it.
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
