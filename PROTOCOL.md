@@ -107,7 +107,7 @@ the high byte means positive, clear means negative. Checked against the screen:
 ## Modes
 
 The last payload byte of the base-info reply is the mode, not a constant:
-`3C ?? UU MM`. The meter sends this reply again whenever the mode changes.
+`3C RR UU MM` (`RR` is the reference point, below). The meter sends this reply again whenever the mode changes.
 
 **Set mode:** `F1 01 01 MM CK8`. The meter echoes it and sends base info.
 Tried with 03 and 01 (`captures/`, 2026-12-25). Setting 02 by command is untested
@@ -122,6 +122,12 @@ and would probably start the laser.
 | 04 | volume |
 | 07 | height and distance from one slanted shot plus tilt |
 | 08 | triangle: slanted side and base give height |
+
+## Reference point
+
+`RR` in base info: 01 front, 02 middle (tripod), 03 back. Confirmed by stepping
+through them on the meter. On a change the meter sends `F1 01 02 RR CK8`, then base
+info. Sending the same bytes should set it, as it does for unit and mode; untested.
 
 ## Results in every mode but continuous
 
@@ -152,6 +158,7 @@ the screen (2.253, 1.395, 2.021 m).
 ## Still unknown
 
 - Modes 0A, 0B and 10, and how errors are reported.
-- The `3C` (battery?) and `??` (always 03, reference point?) bytes of base info.
+- The `3C` byte of base info. It has always read 60, with the battery icon at 2
+  bars, so it may be battery %. Check again after charging.
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
