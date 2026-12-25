@@ -197,3 +197,6 @@ end marker. Continuous and failed measurements weren't in the list.
 - Whether continuous measuring can be started by command (it turns the laser on).
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
+- A command for the sound setting. Muting and unmuting with the FUNC button sends
+  nothing, base info has no field for it, and the site lists no command. Settings use
+  `F1 01 01` to `F1 01 03`, so `F1 01 04` would be the one to try; untested.
