@@ -93,9 +93,19 @@ this meter doesn't show:
 
 `3C` (60) may be battery %.
 
+## Tilt
+
+`F1 02 03 01 06` starts tilt reports and `F1 02 03 00 05` stops them. While on,
+the meter sends about 7 a second:
+
+`F1 02 01 00 04 | XH XL | YH YL | CK16`
+
+Each axis is a 12-bit number in tenths of a degree, plus a sign bit: `10` set in
+the high byte means positive, clear means negative. Checked against the screen:
+`10 F1 10 38` was X +24.1, Y +5.6. `00 03` is X -0.3.
+
 ## Still unknown
 
 - Area, volume and Pythagoras payloads.
-- Angle reporting (`F1 02 03 01 06` on, per the site).
 - Whether the address stays the same across power cycles. macOS gave the
   meter the same device ID after a power cycle, which suggests yes.
